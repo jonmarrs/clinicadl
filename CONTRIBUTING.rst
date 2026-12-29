@@ -217,11 +217,11 @@ Here are a few additional things that may come in handy while contributing.
       make html
 
    The result is then available in ``docs/_build/html``. You can visualize it
-   in a web browser at the address http://localhost:8888/ after running the following command:
+   in a web browser at the address http://127.0.0.1:8888/ after running the following command:
 
    .. code-block:: bash
 
-      python -m http.server 8888 --directory '_build/html'
+      python -m http.server --bind 127.0.0.1 8888 --directory '_build/html'
 
    .. tip::
      To get started with documentation building using Sphinx, you can follow
