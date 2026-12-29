@@ -275,13 +275,19 @@ Here are a few additional things that may come in handy while contributing.
 
    #. Solve the conflicts, following Git's instructions.
 
-   #. Once it is done, force-push your branch (the history has been rewritten):
+   #. Once it is done, push your feature branch normally if the update is
+      fast-forward:
 
       .. code-block:: bash
 
-          git push --force-with-lease origin <branch_name>
+          git push origin <branch_name>
 
-   Your Pull Request no longer has conflicts.
+      If the update is not fast-forward, publish a new branch or coordinate with the
+      maintainers before changing the existing Pull Request branch. Never force-push
+      shared branches.
+
+   After updating your feature branch or opening a replacement Pull Request, verify
+   that GitHub reports no conflicts.
 
 Coding style conventions
 ------------------------
