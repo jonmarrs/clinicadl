@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from copy import deepcopy
 from logging import getLogger
 from typing import TYPE_CHECKING
 
+from clinicadl.losses.config.enum import Reduction
 from clinicadl.losses.types import Loss
 from clinicadl.utils.doc import add_suffix_to_doc
 from clinicadl.utils.factories import get_defaults_from
@@ -62,9 +62,7 @@ class LossMetricConfig(MetricConfig):
                 f"Losses are: {list(losses.keys())}"
             ) from exc
 
-        loss, reduction = self._check_reduction(loss)
-
-        monai_metric = LossMetric(loss_fn=loss, reduction=reduction)
+        monai_metric = LossMetric(loss_fn=loss, reduction=self._get_reduction(loss))
         metric = MonaiMetricWrapper(
             monai_metric,
             pred_key=self.pred_key,
@@ -74,17 +72,12 @@ class LossMetricConfig(MetricConfig):
         )
         return metric
 
-    def _check_reduction(self, loss: Loss) -> tuple[Loss, str]:
-        """Remove the reduction of the loss to put it at the metric level."""
+    def _get_reduction(self, loss: Loss) -> Reduction:
+        """Gets the reduction of the loss, to aggregate the values of the images in the same way."""
         try:
-            loss_reduction = getattr(loss, "reduction")
+            return Reduction(getattr(loss, "reduction"))
         except AttributeError as exc:
             raise RuntimeError(
                 f"The loss '{self.loss_name}' (returned by the 'get_loss_functions' method of you Model) "
                 "doesn't have a 'reduction' attribute, so ClinicaDL can't compute the validation loss at the image level."
             ) from exc
-
-        loss = deepcopy(loss)
-        setattr(loss, "reduction", "none")
-
-        return loss, loss_reduction
