@@ -583,7 +583,7 @@ class Trainer:
                         grad_scaler=grad_scaler,
                     )
 
-                    self._clip_gradients()
+                    self._clip_gradients(optimizers, grad_scaler)
 
                     self.model.optimization_step(
                         optimizers=optimizers, grad_scaler=grad_scaler
@@ -1204,11 +1204,23 @@ class Trainer:
         self.model.load_state_dict(state_dict)
 
     def _clip_gradients(
-        self,
+        self, optimizers: dict[str, Optimizer], grad_scaler: GradScaler
     ) -> None:
         """
-        To clip gradients.
+        Clips gradients.
+
+        With AMP, the gradients are scaled by ``grad_scaler``, so they must be unscaled
+        first. Otherwise, the thresholds would be applied to the scaled gradients.
         """
+        if (
+            self.optimization.clip_grad_value is None
+            and self.optimization.clip_grad_norm is None
+        ):
+            return
+
+        for optimizer in optimizers.values():
+            grad_scaler.unscale_(optimizer)
+
         if self.optimization.clip_grad_value is not None:
             torch.nn.utils.clip_grad_value_(
                 self.model.parameters(), clip_value=self.optimization.clip_grad_value
