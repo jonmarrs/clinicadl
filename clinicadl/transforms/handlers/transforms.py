@@ -104,16 +104,18 @@ class TransformsHandler(HasConfig[TransformsHandlerConfig]):
     --------
     .. code-block:: python
 
-        >>> from clinicadl.transforms import TransformsHandler
-        >>> from clinicadl.transforms.extraction import Patch
-        >>> from clinicadl.transforms.config import ZNormalizationConfig, RandomFlipConfig
-        >>> import torchio
-        >>> transforms = TransformsHandler(
-                extraction=Patch(patch_size=32, stride=32),
-                image_transforms=[ZNormalizationConfig(), torchio.CropOrPad(64)],
-                sample_transforms=[],
-                augmentations=[RandomFlipConfig(flip_probability=0.3)],
-            )
+        import torchio
+
+        from clinicadl.transforms import TransformsHandler
+        from clinicadl.transforms.config import RandomFlipConfig, ZNormalizationConfig
+        from clinicadl.transforms.extraction import Patch
+
+        transforms = TransformsHandler(
+            extraction=Patch(patch_size=32, overlap=0.0),
+            image_transforms=[ZNormalizationConfig(), torchio.CropOrPad(64)],
+            sample_transforms=[],
+            augmentations=[RandomFlipConfig(flip_probability=0.3)],
+        )
 
     """
 
