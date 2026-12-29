@@ -669,6 +669,17 @@ class TestTrain:
         assert torch.initial_seed() != 7
         assert not os.environ.get("CLINICADL_DETERMINISTIC")
 
+    def test_train_default_computational(self, trainer: Trainer, tmp_path):
+        _add_maps_to_trainer(trainer, tmp_path)
+        trainer._train = Mock()
+        split = Mock()
+        split.index = 2
+
+        trainer.train(split)
+
+        computational = trainer._train.call_args.kwargs["computational"]
+        assert computational == ComputationalConfig()
+
     def test__train(self, trainer: Trainer, custom_metric, callbacks_handler):
         trainer._metrics = MetricsHandler(loss=custom_metric, my_metric=custom_metric)
         trainer._metrics.init_metrics()

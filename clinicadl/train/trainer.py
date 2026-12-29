@@ -363,7 +363,9 @@ class Trainer:
         computational : Optional[ComputationalConfig], default=None
             Computational configuration.
             This is where you can setup high-performance computing features, or a seed to make
-            your training reproducible.
+            your training reproducible.\n
+            By default, a :py:class:`~clinicadl.train.ComputationalConfig` with its default values
+            will be used.
 
         metrics : Optional[Sequence[str]], default=None
             The names of the metric to compute on the validation data. The metrics mentioned
@@ -382,6 +384,9 @@ class Trainer:
         :py:meth:`resume`
             To resume an interrupted training.
         """
+        if computational is None:
+            computational = ComputationalConfig()
+
         self.maps.read()
         self._create_split(split.index)
 
