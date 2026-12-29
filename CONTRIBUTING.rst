@@ -213,8 +213,8 @@ Here are a few additional things that may come in handy while contributing.
    .. code-block:: bash
 
       poetry install --with docs
+      poetry run make -C docs html
       cd docs
-      make html
 
    The result is then available in ``docs/_build/html``. You can visualize it
    in a web browser at the address http://127.0.0.1:8888/ after running the following command:
