@@ -68,6 +68,10 @@ To sum up these steps:
 2. Set up a Python environment
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Before installing the development dependencies, make sure Poetry is installed and
+select a Python version allowed by ``pyproject.toml`` (currently Python 3.11 through
+3.14).
+
 ClinicaDL uses `Poetry <https://python-poetry.org/>`_ to manage its dependencies and
 its packaging. From the root of the cloned repository, install ClinicaDL together
 with its development dependencies in an isolated environment:
