@@ -26,8 +26,10 @@ With ``venv``:
     python3 -m venv /<path_to_new_env>
     source /<path_to_new_env>/bin/activate
 
-Windows users should change the last line to ``\<path_to_new_env>\Scripts\activate.bat``
-in order to activate their virtual environment.
+On Windows, create the environment with ``python -m venv <path_to_new_env>``
+using a Windows-style path. Activate it with
+``<path_to_new_env>\Scripts\activate.bat`` in Command Prompt, or with
+``<path_to_new_env>\Scripts\Activate.ps1`` in PowerShell.
 
 With ``conda``:
 
