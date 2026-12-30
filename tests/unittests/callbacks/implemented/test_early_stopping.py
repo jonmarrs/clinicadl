@@ -400,3 +400,27 @@ def test_resume():
     new_early_stopping = EarlyStoppingCallback.from_dict(early_stopping.to_dict())
     new_early_stopping.on_resume()
     new_early_stopping.load_state_dict(state_dict)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_multiple_callbacks(reverse):
+    """Training must stop when any of the callbacks has met its criterion."""
+    METRICS_HANDLER.config.metrics = {"mse": MSE, "mse_overfit": MSE}
+    METRICS_HANDLER.init_metrics()
+    callbacks = [
+        EarlyStoppingCallback(metric="mse_overfit", patience=0),  # met at epoch 6
+        EarlyStoppingCallback(metric="mse", patience=0),  # never met
+    ]
+    if reverse:  # the order of the callbacks must not matter
+        callbacks.reverse()
+
+    state = TrainerState()
+    for callback in callbacks:
+        callback.on_train_start(metrics=METRICS_HANDLER)
+
+    for epoch in [0, 2, 4, 6]:
+        assert not state.should_stop
+        state.current_epoch = epoch
+        for callback in callbacks:
+            callback.on_validation_end(state=state, metrics=METRICS_HANDLER)
+    assert state.should_stop

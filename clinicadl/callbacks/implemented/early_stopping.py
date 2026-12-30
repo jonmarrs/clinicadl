@@ -349,7 +349,8 @@ class EarlyStoppingCallback(Callback, HasConfig[EarlyStoppingCallbackConfig]):
             logger.info(
                 "Early stopping criteria met for all monitored metrics. Stopping training."
             )
-        state.should_stop = should_stop
+            # never set to False, as another callback may have asked to stop the training
+            state.should_stop = True
 
     def state_dict(self) -> Mapping[str, Any]:
         if self.stoppers is None:
