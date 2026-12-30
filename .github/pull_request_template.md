@@ -38,7 +38,7 @@ It is ok to open a PR even if you don't check all the boxes
 - [ ] **Unit tests added** to cover the changes
 - [ ] **Unit tests passed** locally (`make unit-tests`; and `make gpu-unit-tests`/`make multi-gpu-unit-tests`
       if the changes involve (multi-)GPU features)
-- [ ] **Documentation** updated and tested (`cd docs && make html`) (if required)
+- [ ] **Documentation** updated and tested (`poetry run make -C docs html` from the repository root after installing the documentation dependencies) (if required)
 - [ ] **CI database** updated (if required)
 
 ### AI usage disclosure
