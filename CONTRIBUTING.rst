@@ -316,6 +316,10 @@ You can also run all the checks manually on the whole code base:
 
     poetry run pre-commit run --all-files
 
+The Ruff hooks can modify files (the linter runs with ``--fix`` and the
+formatter rewrites code). Review the resulting diff and stage only intended
+changes before committing.
+
 The hooks also reject malformed JSON (including duplicate keys), except for
 the ``maps_example`` and ``maps_minimal`` test-resource directories, which
 contain intentionally blank JSON placeholders used to test directory layouts.
