@@ -535,11 +535,14 @@ class Trainer:
             if self.state.should_stop:
                 break
 
-            self._reset_epoch(epoch, train_loader=split.train_loader)
+            # 'split.train_loader' builds a new dataloader at each access, so it is accessed only
+            # once: 'set_epoch' must be called on the dataloader that is iterated on
+            train_loader = split.train_loader
+            self._reset_epoch(epoch, train_loader=train_loader)
 
             self._call_event(Event.EPOCH_START, callbacks_handler=callbacks_handler)
 
-            for batch_idx, batch in enumerate(split.train_loader, start=1):
+            for batch_idx, batch in enumerate(train_loader, start=1):
                 self.state.current_train_batch = batch_idx
 
                 self._call_event(
