@@ -1,7 +1,9 @@
 import re
 import shutil
+from copy import deepcopy
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import torch
@@ -11,6 +13,7 @@ from clinicadl.data.datasets import BidsDataset
 from clinicadl.data.structures import Sample2D
 from clinicadl.io.bids import Bids, BidsFileType
 from clinicadl.transforms import TransformsHandler
+from clinicadl.transforms.config import PadConfig, RandomFlipConfig
 from clinicadl.transforms.extraction import Slice
 from clinicadl.utils.exceptions import CannotReadJsonFieldError
 
@@ -85,6 +88,55 @@ class TestBidsDataset:
             transforms=TransformsHandler(extraction=Slice()),
         )
         assert len(dataset) == 10
+
+    @pytest.mark.parametrize(
+        "stage,transform",
+        [
+            ("image_transforms", PadConfig(padding=1)),
+            ("sample_transforms", PadConfig(padding=1)),
+            ("augmentations", RandomFlipConfig(axes=0, flip_probability=1)),
+        ],
+    )
+    def test_common_mask_with_transforms(self, stage, transform):
+        """A mask common to all the images must be transformed only once per image."""
+        mask_path = (
+            CAPS
+            / "space-MNI152NLin2009cSym_res-1d3x1d2x1d1_label-leftHippocampus_mask.nii"
+        )
+        dataset = BidsDataset(
+            bids=BIDS,
+            file_type=BidsFileType(suffix="T1w", data_type="anat"),
+            transforms=TransformsHandler(**{stage: [transform]}),
+            masks={"mask": mask_path},
+        )
+
+        original = tio.LabelMap(mask_path)
+        expected = transform.get_object()(deepcopy(original))
+        assert not torch.equal(expected.tensor, original.tensor)
+
+        masks = [dataset[i]["mask"] for i in (0, 1, 2, 0)]
+        for mask in masks:
+            torch.testing.assert_close(mask.tensor, expected.tensor)
+            np.testing.assert_allclose(mask.affine, expected.affine)
+
+    def test_common_mask_when_counting_samples(self):
+        """Counting the samples must not modify a mask common to all the images."""
+        mask_path = (
+            CAPS
+            / "space-MNI152NLin2009cSym_res-1d3x1d2x1d1_label-leftHippocampus_mask.nii"
+        )
+        dataset = BidsDataset(
+            bids=BIDS,
+            file_type=BidsFileType(suffix="T1w", data_type="anat"),
+            transforms=TransformsHandler(
+                extraction=Slice(), image_transforms=[PadConfig(padding=1)]
+            ),
+            masks={"mask": mask_path},
+        )
+        assert len(dataset) > 0
+        torch.testing.assert_close(
+            dataset.common_masks["mask"].get().tensor, tio.LabelMap(mask_path).tensor
+        )
 
     def test__getitem__(self):
         dataset = BidsDataset(

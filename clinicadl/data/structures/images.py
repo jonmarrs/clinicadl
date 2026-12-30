@@ -1,3 +1,4 @@
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Generic, Iterable, Optional, TypeVar
@@ -77,15 +78,20 @@ class CommonMask:
 
     def get(self) -> tio.LabelMap:
         """
+        Returns a copy of the mask, so that it can be modified (e.g. by transforms)
+        without affecting the other images that share this mask.
+
         Returns
         -------
         tio.LabelMap
             The mask in a :py:class:`torchio.LabelMap`.
         """
-        if not self._mask:
-            self._mask = tio.LabelMap(path=self.file.path)
+        if self._mask is None:
+            mask = tio.LabelMap(path=self.file.path)
+            mask.load()  # so that the file is read only once
+            self._mask = mask
 
-        return self._mask
+        return deepcopy(self._mask)
 
 
 @dataclass
