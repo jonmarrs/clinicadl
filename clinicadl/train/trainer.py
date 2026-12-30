@@ -575,7 +575,10 @@ class Trainer:
                     Event.BACKWARD_END, callbacks_handler=callbacks_handler
                 )
 
-                if batch_idx % self.optimization.accumulation_steps == 0:
+                if (
+                    batch_idx % self.optimization.accumulation_steps == 0
+                    or batch_idx == self.state.num_train_batches
+                ):
                     self._call_event(
                         Event.OPTIM_STEP_START,
                         callbacks_handler=callbacks_handler,

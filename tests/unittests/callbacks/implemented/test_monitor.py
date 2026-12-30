@@ -1,3 +1,4 @@
+import math
 import shutil
 import time
 from pathlib import Path
@@ -70,7 +71,7 @@ def _training(
     for e in range(1, epochs + 1):
         STATE.stage = "training"
         STATE.current_epoch = e
-        monitor.on_epoch_start()
+        monitor.on_epoch_start(state=STATE)
         _assert_running(
             monitor.monitor_global_training,
             monitor.monitor_epoch,
@@ -102,7 +103,7 @@ def _training(
             monitor.on_backward_step_end()
             _assert_not_running(monitor.monitor_backward)
             _assert_running(monitor.monitor_global_training, monitor.monitor_epoch)
-            if STATE.current_train_batch % OPTIMIZATION.accumulation_steps == 0:
+            if b % OPTIMIZATION.accumulation_steps == 0 or b == train_batches:
                 monitor.on_optimization_step_start()
                 _assert_running(
                     monitor.monitor_global_training,
@@ -245,6 +246,17 @@ def test_monitor(tmp_path):
     # check running
     monitor = MonitorCallback(num_measurements=100, warmup_iterations=0)
     _training(monitor, maps, check_running=True)
+
+    # weights updated after the last batch, although there are not enough batches
+    for train_batches in (1, 3):
+        monitor = MonitorCallback(num_measurements=100, warmup_iterations=0)
+        _training(monitor, maps, train_batches=train_batches, check_running=True)
+        df = pd.read_csv(
+            maps.training.splits[STATE.split_idx].logs.computational_tsv, sep="\t"
+        )
+        n_steps = 3 * math.ceil(train_batches / 2)
+        assert len(df["Optimization (s)"].dropna()) == n_steps
+        assert len(df["Training loop (s)"].dropna()) == n_steps
 
     # disable
     monitor = MonitorCallback(warmup_iterations=0, enabled=False)

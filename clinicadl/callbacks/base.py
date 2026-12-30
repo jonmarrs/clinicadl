@@ -129,7 +129,7 @@ class Callback:
                             DO backward_step
                             CALL on_backward_step_end
 
-                            IF batch_idx MOD optimization_interval == 0 THEN
+                            IF batch_idx MOD accumulation_steps == 0 OR batch IS last_batch THEN
                                 CALL on_optimization_step_start
                                 DO optimization_step
                                 CALL on_optimization_step_end

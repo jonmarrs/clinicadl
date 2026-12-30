@@ -18,6 +18,9 @@ class OptimizationConfig(ClinicaDLConfig):
     accumulation_steps : PositiveInt, default=1
         The number of loss computations for which gradients are accumulated before performing the weights update.
         This allows to virtually increase the size of the batch.
+
+        The weights are also updated after the last batch of each epoch, even if fewer than
+        ``accumulation_steps`` batches have been accumulated, so that all the batches are used.
     evaluation_interval : PositiveInt, default=1
         To perform evaluation on the validation every x epochs. For example, if ``evaluation_interval=2``, evaluation
         will be performed after epochs #2, #4, #6, #8, etc.

@@ -199,11 +199,9 @@ class MonitorCallback(Callback, HasConfig[MonitorCallbackConfig]):
     ) -> None:
         self._init_all_monitors(split, optimization, computational)
 
-    def on_epoch_start(self, **kwargs) -> None:
+    def on_epoch_start(self, *, state: TrainerState, **kwargs) -> None:
         self.monitor_epoch.start()
-        if (
-            self._optimization_config.accumulation_steps == 1
-        ):  # otherwise, no optimization after the first batch
+        if self._optimization_condition(1, state):
             self.monitor_train_loop.start()
         self.monitor_train_batch_loading.start()
 
@@ -230,7 +228,7 @@ class MonitorCallback(Callback, HasConfig[MonitorCallbackConfig]):
             if self.monitor_train_loop.running:
                 self.monitor_train_loop.stop()
             if state.current_train_batch + 1 <= state.num_train_batches:
-                if self._optimization_condition(state.current_train_batch + 1):
+                if self._optimization_condition(state.current_train_batch + 1, state):
                     self.monitor_train_loop.start()
                 self.monitor_train_batch_loading.start()
         elif state.called == TrainerCall.TRAIN and state.stage == TrainerStage.EVAL:
@@ -381,11 +379,14 @@ class MonitorCallback(Callback, HasConfig[MonitorCallbackConfig]):
         self.n_iterations = 0
         self.monitor_global_training.start()
 
-    def _optimization_condition(self, batch_idx: int) -> bool:
+    def _optimization_condition(self, batch_idx: int, state: TrainerState) -> bool:
         """
         If optimization will be performed on this batch.
         """
-        return batch_idx % self._optimization_config.accumulation_steps == 0
+        return (
+            batch_idx % self._optimization_config.accumulation_steps == 0
+            or batch_idx == state.num_train_batches
+        )
 
     def _build_df(self) -> pd.DataFrame:
         """

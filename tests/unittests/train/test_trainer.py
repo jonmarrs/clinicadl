@@ -799,7 +799,7 @@ class TestTrain:
         assert trainer.state.should_stop
         assert trainer.state.current_epoch == 4
         assert trainer.state.current_train_batch == 3
-        assert trainer.state.optim_step == 4
+        assert trainer.state.optim_step == 2 * 4
         # epoch level
         trainer._reset_epoch.assert_has_calls(
             [
@@ -881,7 +881,7 @@ class TestTrain:
             * 4
         )
         # optimization
-        assert trainer._clip_gradients.call_count == 4
+        assert trainer._clip_gradients.call_count == 2 * 4
         callbacks_handler.user_callbacks[
             "mock"
         ].on_optimization_step_start.assert_has_calls(
@@ -894,14 +894,15 @@ class TestTrain:
                     grad_scaler=grad_scaler,
                 )
             ]
+            * 2
             * 4
         )
         trainer.model.optimization_step.assert_has_calls(
-            [call(optimizers=optimizers, grad_scaler=grad_scaler)] * 4
+            [call(optimizers=optimizers, grad_scaler=grad_scaler)] * 2 * 4
         )
-        assert trainer.model.optimization_step.call_count == 4
-        assert optimizers["opt1"].zero_grad.call_count == 4
-        assert optimizers["opt2"].zero_grad.call_count == 4
+        assert trainer.model.optimization_step.call_count == 2 * 4
+        assert optimizers["opt1"].zero_grad.call_count == 2 * 4
+        assert optimizers["opt2"].zero_grad.call_count == 2 * 4
         callbacks_handler.user_callbacks[
             "mock"
         ].on_optimization_step_end.assert_has_calls(
@@ -914,8 +915,58 @@ class TestTrain:
                     grad_scaler=grad_scaler,
                 )
             ]
+            * 2
             * 4
         )
+
+    @pytest.mark.parametrize(
+        "accumulation_steps,expected",
+        [
+            (1, [[1], [2], [3], [4], [5]]),
+            (2, [[1, 2], [3, 4], [5]]),
+            (5, [[1, 2, 3, 4, 5]]),
+            (7, [[1, 2, 3, 4, 5]]),
+        ],
+    )
+    def test_gradient_accumulation(
+        self, trainer: Trainer, callbacks_handler, accumulation_steps, expected
+    ):
+        """All the batches of an epoch must be used, and only in this epoch."""
+        split = MagicMock()
+        split.train_loader.__len__.return_value = 5
+        split.train_loader.__iter__.side_effect = lambda: iter(range(1, 6))
+
+        steps, accumulated = [], []
+        trainer.model.forward_step.side_effect = lambda batch: batch
+        trainer.model.backward_step.side_effect = (
+            lambda loss, **kwargs: accumulated.append(loss)
+        )
+
+        def _optimization_step(**kwargs) -> None:
+            steps.append(accumulated.copy())
+            accumulated.clear()
+
+        trainer.model.optimization_step.side_effect = _optimization_step
+        trainer.state.current_epoch = 0
+        trainer.optimization.num_epochs = 2
+        trainer.optimization.accumulation_steps = accumulation_steps
+        trainer.optimization.evaluation_interval = 1
+        trainer._clip_gradients = Mock()
+        trainer._batch_to = Mock()
+        trainer._validation = Mock()
+
+        trainer._train_loop(
+            split,
+            {"opt": Mock()},
+            Mock(),
+            metrics=Mock(),
+            computational=ComputationalConfig(gpu=False, amp=False),
+            callbacks_handler=callbacks_handler,
+        )
+
+        assert steps == expected * 2
+        assert trainer.state.optim_step == len(expected) * 2
+        assert not accumulated
 
     @patch(
         "clinicadl.train.trainer.autocast",
