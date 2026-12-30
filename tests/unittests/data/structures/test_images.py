@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import torch
@@ -41,6 +42,26 @@ def test_common_mask():
     assert isinstance(mask.get(), tio.LabelMap)
     assert mask._mask is not None
     assert isinstance(mask.get(), tio.LabelMap)
+
+    # the mask is common to all the images, so the original must not be modified
+    original = tio.LabelMap(mask.file.path)
+
+    modified = mask.get()
+    modified.set_data(torch.zeros(1, 1, 1, 1))
+    modified.affine = np.diag([2, 2, 2, 1])
+    torch.testing.assert_close(mask.get().tensor, original.tensor)
+    np.testing.assert_allclose(mask.get().affine, original.affine)
+
+    modified = mask.get()
+    modified.tensor[:] = 2
+    modified.affine[0, 3] += 10
+    torch.testing.assert_close(mask.get().tensor, original.tensor)
+    np.testing.assert_allclose(mask.get().affine, original.affine)
+
+    # the file must be read only once
+    with patch.object(tio.LabelMap, "load") as mock_load:
+        assert mask.get().tensor is not None
+        mock_load.assert_not_called()
 
 
 class TestTensorContent:
