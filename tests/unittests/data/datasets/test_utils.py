@@ -15,7 +15,7 @@ from clinicadl.data.structures import DataPoint, Sample, Sample2D
 from clinicadl.io.bids import T1Linear
 from clinicadl.transforms import TransformsHandler
 from clinicadl.transforms.config import CropConfig
-from clinicadl.transforms.extraction import Patch, Slice
+from clinicadl.transforms.extraction import Image, Patch, Slice
 from clinicadl.utils.exceptions import DataFrameError
 
 DF = pd.DataFrame(
@@ -240,6 +240,50 @@ class TestMulitmodalSamplerDataset:
         )
         assert dataset[8]["age"] == 20.0
         assert dataset[8]["cat"] == "B"
+
+    @pytest.mark.parametrize(
+        "data",
+        [
+            DF.iloc[2:],
+            DF[DF["cat"].isin(["B", "D"])],
+            DF.iloc[::-1],
+            DF.iloc[[0, 2, 1, 3]],
+            DF.iloc[[0, 1, 3, 2]],
+            pd.concat([DF.iloc[:2], DF.iloc[2:].reset_index(drop=True)]),
+        ],
+        ids=["last", "filtered", "reversed", "swapped-1", "swapped-2", "duplicates"],
+    )
+    @pytest.mark.parametrize(
+        "extraction,n_samples",
+        [(Image(), [1, 1, 1, 1]), (Slice(), [3, 4, 2, 3])],
+        ids=["image", "slice"],
+    )
+    def test_dataframe_index(self, data, extraction, n_samples):
+        """Only the order of the rows matters, not the index of the DataFrame."""
+        n_samples = dict(zip(DF["participant_id"], n_samples))
+        expected = [
+            (participant, i)
+            for participant in data["participant_id"]
+            for i in range(n_samples[participant])
+        ]
+        dataset = MultimodalSampler(
+            data=data,
+            columns=None,
+            transforms=TransformsHandler(extraction=extraction),
+        )
+
+        def get_samples():
+            return [
+                (
+                    dataset.get_sample_info(i, "participant_id"),
+                    dataset._get_index_in_image(i),
+                )
+                for i in range(len(dataset))
+            ]
+
+        assert get_samples() == expected
+        dataset.sort()
+        assert get_samples() == sorted(expected)
 
     def test_checks(self):
         df = copy(DF)

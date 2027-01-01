@@ -107,7 +107,8 @@ class _MultiSamplesDataset(OneSampleDataset):
         Gets the image in the dataset corresponding to the index
         of the sample.
         """
-        return bisect_right(self.df[N_SAMPLES].cumsum(), idx)
+        # convert to numpy to work with positions, and not with the index of the DataFrame
+        return bisect_right(self.df[N_SAMPLES].cumsum().to_numpy(), idx)
 
     def _get_index_in_image(self, idx: int) -> int:
         """
@@ -197,7 +198,9 @@ class SamplerDataset(_MultiSamplesDataset):
             >>> dataset[0].participant_id
             'sub-000'
         """
-        self.df.sort_values([PARTICIPANT_ID, SESSION_ID], inplace=True)
+        self.df.sort_values(
+            [PARTICIPANT_ID, SESSION_ID], inplace=True, ignore_index=True
+        )
 
     def __getitem__(self, idx: int) -> Sample:
         participant, session, index_in_image = self._get_sample_meta_data(idx)
@@ -324,7 +327,7 @@ class MultimodalSamplerDataset(SamplerDataset):
         """
         df = read_df(data)
 
-        return deepcopy(df)
+        return deepcopy(df).reset_index(drop=True)
 
     def _validate_columns(
         self,
