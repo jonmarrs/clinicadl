@@ -4,9 +4,17 @@ import numpy as np
 import pytest
 import torch
 import torchio as tio
+from monai.losses import (
+    DiceCELoss,
+    DiceFocalLoss,
+    DiceLoss,
+    GeneralizedDiceFocalLoss,
+    SoftclDiceLoss,
+)
 from monai.metrics import LossMetric
-from torch.nn import MSELoss
+from torch.nn import CrossEntropyLoss, MSELoss
 
+from clinicadl.data.dataloader import Batch as RealBatch
 from clinicadl.data.structures import DataPoint
 from clinicadl.metrics.config import LossMetricConfig
 from clinicadl.metrics.monai_wrapper import MonaiMetricWrapper
@@ -66,7 +74,7 @@ def test_loss_metric():
     metric: LossMetric = config.get_object(MODEL)
     monai_metric = metric.metric
     assert monai_metric.reduction == "sum"
-    assert monai_metric.loss_fn.reduction == "none"
+    assert monai_metric.loss_fn.reduction == "sum"
     out = metric(batch)
     torch.testing.assert_close(out, torch.tensor([1.0, 1.0, 1.0]))
     np.testing.assert_allclose(metric.aggregate(), 3.0)
@@ -88,3 +96,64 @@ def test_loss_metric():
         ),
     ):
         config.get_object(MODEL_BIS)
+
+
+def _classification_data():
+    torch.manual_seed(0)
+    return torch.randn(5, 3), torch.eye(3)[[0, 1, 2, 0, 1]]
+
+
+def _segmentation_data():
+    torch.manual_seed(0)
+    label = (torch.rand(5, 1, 8, 8, 8) > 0.5).float()
+    return torch.rand(5, 2, 8, 8, 8), torch.cat([1 - label, label], dim=1)
+
+
+@pytest.mark.parametrize(
+    "loss,data",
+    [
+        (CrossEntropyLoss(), _classification_data()),
+        (CrossEntropyLoss(reduction="sum"), _classification_data()),
+        (
+            CrossEntropyLoss(weight=torch.tensor([1.0, 2.0, 3.0])),
+            _classification_data(),
+        ),
+        (CrossEntropyLoss(), _segmentation_data()),
+        (DiceLoss(softmax=True), _segmentation_data()),
+        (DiceLoss(softmax=True, reduction="sum"), _segmentation_data()),
+        (DiceLoss(softmax=True, batch=True), _segmentation_data()),
+        (DiceCELoss(softmax=True), _segmentation_data()),
+        (DiceFocalLoss(sigmoid=True), _segmentation_data()),
+        (GeneralizedDiceFocalLoss(sigmoid=True), _segmentation_data()),
+        (SoftclDiceLoss(), _segmentation_data()),
+    ],
+)
+def test_loss_metric_in_batches(loss, data):
+    """The value for each image is the loss of this image, whatever the batch size."""
+    outputs, labels = data
+    expected = torch.stack([loss(o[None], y[None]) for o, y in zip(outputs, labels)])
+
+    model = Model()
+    model.get_loss_functions = lambda: {"loss": loss}
+    metric = LossMetricConfig().get_object(model)
+
+    results = []
+    for indices in ([0, 1, 2], [3, 4]):
+        batch = RealBatch(
+            [
+                DataPoint(
+                    image=tio.ScalarImage(tensor=torch.ones(1, 2, 2, 2)),
+                    output=outputs[i],
+                    label=labels[i],
+                    participant_id=f"sub-{i}",
+                    session_id="ses-M000",
+                )
+                for i in indices
+            ]
+        )
+        results.append(metric(batch))
+
+    torch.testing.assert_close(torch.cat(results), expected)
+    np.testing.assert_allclose(
+        metric.aggregate(), getattr(expected, loss.reduction)().item(), rtol=1e-5
+    )
