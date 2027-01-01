@@ -249,15 +249,24 @@ Here are a few additional things that may come in handy while contributing.
 
           git fetch upstream
 
-   #. To get the latest version of the ``dev`` branch, switch to your own ``dev`` branch
-      and pull from ``upstream``:
+   #. To get the latest version of the ``dev`` branch, switch to your local ``dev``
+      branch and update it without creating a merge commit:
 
       .. code-block:: bash
 
-          git checkout dev
-          git pull upstream dev
+          git checkout dev && git pull --ff-only upstream dev
 
-   Now the ``dev`` branch of your fork is up to date with ``aramis-lab/clinicadl``.
+      If the branches have diverged, stop and resolve the divergence separately
+      instead of discarding local commits or forcing an update.
+
+   If the update succeeded, push the local branch to your fork:
+
+   .. code-block:: bash
+
+       git push origin dev
+
+   The pull updates your local branch; the push updates your fork on GitHub.
+   If the push is rejected, inspect the remote branch before trying again.
 
 .. dropdown:: Solving conflicts in a pull request
 
